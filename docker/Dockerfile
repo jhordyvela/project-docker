@@ -1,23 +1,28 @@
+# ====== Stage 1: Build ======
+FROM maven:3.9.9-eclipse-temurin-17 AS builder
+
+WORKDIR /app
+
+# Copiar pom primero (cache de dependencias)
+COPY pom.xml .
+RUN mvn dependency:go-offline
+
+# Copiar el código fuente
+COPY src ./src
+
+# Compilar el proyecto
+RUN mvn clean package -DskipTests
+
+# ====== Stage 2: Run ======
 FROM eclipse-temurin:17-jdk-jammy
 
-# configuracion de la aplicacion
-ENV APP_HOME=/ecommerce-app
-RUN mkdir -p $APP_HOME
-WORKDIR $APP_HOME
+WORKDIR /app
 
-#puerto a exponer 
-EXPOSE 8084
+# Copiar el jar generado desde el builder
+COPY --from=builder /app/target/*.jar app.jar
 
-# copia el archivo jar(nombre fijo de la version)
-COPY target/ecommerce-*.jar app.jar
+# Puerto por defecto de Spring Boot
+EXPOSE 8082
 
-#usuario no root para seguridad
-RUN useradd -m appuser && chown -R appuser:appuser $APP_HOME
-USER appuser
-
-#salud del sistema interno
-HEALTHCHECK --interval=30s --timeout=3s \
-    CMD curl -f http://localhost:8084/actuator/health || exit 1
-
-    #comando de ejecucion
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Ejecutar la app
+ENTRYPOINT ["java","-jar","app.jar"]
